@@ -6,3 +6,9 @@ dist/
 *.log
 
 .loadtest/
+.vercel
+.env*
+
+_upload/
+.cursor/
+*.zip
