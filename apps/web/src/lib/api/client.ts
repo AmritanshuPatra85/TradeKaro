@@ -1,4 +1,4 @@
-import type { CandleResponse, LeaderboardResponse, LeaderboardRoom, LeaderboardRoomsResponse, Market, OrderRequest, OrderResponse, Portfolio, PortfolioHistoryPeriod, PortfolioHistoryResponse, PrivateLeaderboardResponse, TradesResponse, WatchlistMutationResponse, WatchlistResponse } from "./types";
+import type { CandleResponse, LeaderboardResponse, LeaderboardRoom, LeaderboardRoomsResponse, Market, OrderRequest, OrderResponse, Portfolio, PortfolioHistoryPeriod, PortfolioHistoryResponse, PrivateLeaderboardResponse, Timeframe, TradesResponse, WatchlistMutationResponse, WatchlistResponse } from "./types";
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
@@ -45,8 +45,8 @@ async function remove(path: string, token: string): Promise<void> {
 }
 
 export const api = {
-  marketCandles: (market: Market, symbol: string, limit = 500, signal?: AbortSignal) =>
-    requestPublic<CandleResponse>(`/market/candles?market=${encodeURIComponent(market)}&symbol=${encodeURIComponent(symbol)}&limit=${limit}`, signal),
+  marketCandles: (market: Market, symbol: string, timeframe: Timeframe, limit = 500, signal?: AbortSignal) =>
+    requestPublic<CandleResponse>(`/market/candles?market=${encodeURIComponent(market)}&symbol=${encodeURIComponent(symbol)}&timeframe=${encodeURIComponent(timeframe)}&limit=${limit}`, signal),
   portfolio: (token: string, signal?: AbortSignal) => request<Portfolio>("/portfolio", token, signal),
   portfolioHistory: (token: string, period: PortfolioHistoryPeriod, signal?: AbortSignal) =>
     request<PortfolioHistoryResponse>(`/portfolio/history?period=${period}`, token, signal),

@@ -12,12 +12,13 @@ import {
   TickMarkType,
   type UTCTimestamp,
 } from "lightweight-charts";
-import type { Candle } from "@/lib/api/types";
+import type { Candle, Timeframe } from "@/lib/api/types";
 import { formatNumber } from "@/lib/format";
 
 type CandleChartProps = {
   symbol: string | null;
   market: "NSE" | "CRYPTO";
+  timeframe: Timeframe;
   candles: Candle[] | null;
   status: "idle" | "loading" | "ready" | "empty" | "unavailable" | "error";
   errorMessage?: string | null;
@@ -25,7 +26,7 @@ type CandleChartProps = {
   selectionKey: string;
 };
 
-export function CandlestickChart({ symbol, market, candles, status, errorMessage, onRetry, selectionKey }: CandleChartProps) {
+export function CandlestickChart({ symbol, market, timeframe, candles, status, errorMessage, onRetry, selectionKey }: CandleChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
@@ -55,7 +56,8 @@ export function CandlestickChart({ symbol, market, candles, status, errorMessage
         timeVisible: true,
         secondsVisible: false,
         rightOffset: 5,
-        barSpacing: 8,
+        barSpacing: 12,
+        minBarSpacing: 5,
         tickMarkFormatter: (time: Time, tickMarkType: TickMarkType) => {
           if (typeof time !== "number") return null;
           const date = new Date(time * 1000);
@@ -116,17 +118,20 @@ export function CandlestickChart({ symbol, market, candles, status, errorMessage
     series.setData(data);
     if (selectionKey !== lastSelectionRef.current) {
       lastSelectionRef.current = selectionKey;
-      if (data.length) chart.timeScale().fitContent();
+      if (data.length) {
+        const visibleBars = Math.min(65, data.length);
+        chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, data.length - visibleBars), to: data.length + 5 });
+      }
       setHovered(null);
     }
   }, [candles, selectionKey]);
 
-  return <div className="candle-chart-frame" aria-label={symbol ? `${symbol} ${market} one-minute candlestick chart` : "Candlestick chart"}>
+  return <div className="candle-chart-frame" aria-label={symbol ? `${symbol} ${market} ${timeframe} candlestick chart` : "Candlestick chart"}>
     <div ref={containerRef} className="candle-chart-canvas" />
     {status !== "ready" && <div className="chart-state-overlay">
       {status === "loading" ? <span className="chart-loading-mark" /> : status === "idle" ? <span className="chart-state-icon">⌁</span> : status === "error" ? <span className="chart-state-icon">!</span> : <span className="chart-state-icon">◷</span>}
-      <strong>{status === "loading" ? "Loading one-minute candles" : status === "idle" ? "Choose an instrument" : status === "error" ? "Candle data unavailable" : status === "empty" ? "No saved candles for this symbol yet" : "Historical candles aren’t available here yet"}</strong>
-      <p>{status === "loading" ? "Loading persisted market candles…" : status === "idle" ? "Select a supported symbol to inspect its market data." : status === "error" ? errorMessage ?? "The candle service could not be reached." : status === "empty" ? "No completed 1-minute candles have been persisted for this instrument yet." : "The platform records 1-minute candles, but no read API exposes them to this page. The chart is left empty rather than synthesizing OHLC values from price ticks."}</p>
+      <strong>{status === "loading" ? `Loading ${timeframe} candles` : status === "idle" ? "Choose an instrument" : status === "error" ? "Candle data unavailable" : status === "empty" ? `No ${timeframe} candles for this symbol yet` : "Historical candles aren’t available here yet"}</strong>
+      <p>{status === "loading" ? `Loading persisted ${timeframe} market candles…` : status === "idle" ? "Select a supported symbol to inspect its market data." : status === "error" ? errorMessage ?? "The candle service could not be reached." : status === "empty" ? `No completed ${timeframe} candles are available for this instrument yet.` : "Candles are built from persisted one-minute OHLC records; missing source records are not filled with synthetic prices."}</p>
       {status === "error" && onRetry && <button className="chart-retry-button" type="button" onClick={onRetry}>Retry</button>}
     </div>}
     {hovered && <div className="chart-crosshair-readout"><span>{new Date(Number(hovered.time) * 1000).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short" })} IST</span><span>O <b>{formatNumber(hovered.open)}</b></span><span>H <b>{formatNumber(hovered.high)}</b></span><span>L <b>{formatNumber(hovered.low)}</b></span><span>C <b>{formatNumber(hovered.close)}</b></span></div>}

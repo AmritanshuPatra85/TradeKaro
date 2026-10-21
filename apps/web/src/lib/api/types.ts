@@ -1,4 +1,24 @@
-export type { Candle, CandleResponse } from "../../../../../packages/shared/src/candle";
+// Local copy of the candle shapes from packages/shared/src/candle.ts, so the
+// frontend builds from apps/web alone (no zod / monorepo install needed).
+export type Timeframe = "1m" | "5m" | "15m" | "1h";
+
+export type Candle = {
+  symbol: string;
+  market: Market;
+  timeframe: Timeframe;
+  bucketStart: number; // epoch ms, start of the requested timeframe bucket
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+};
+
+export type CandleResponse = {
+  market: Market;
+  symbol: string;
+  timeframe: Timeframe;
+  candles: Candle[];
+};
 
 export type Market = "NSE" | "CRYPTO";
 export type Currency = "INR" | "USDT";

@@ -13,7 +13,7 @@ import { useAuth } from "@/components/providers/auth-provider";
 import { useRealtime } from "@/components/providers/realtime-provider";
 import { useMarketPrice, useMarketPrices } from "@/hooks/use-market-prices";
 import { api } from "@/lib/api/client";
-import type { Candle, Market, OrderResponse, Portfolio, WatchlistItem, WatchlistResponse } from "@/lib/api/types";
+import type { Candle, Market, OrderResponse, Portfolio, Timeframe, WatchlistItem, WatchlistResponse } from "@/lib/api/types";
 import { formatINR, formatMarketPrice, formatNumber, formatPct } from "@/lib/format";
 import { findInstrument, INSTRUMENTS, type Instrument } from "@/lib/markets/instruments";
 import { CandlestickChart } from "./candlestick-chart";
@@ -215,14 +215,11 @@ function InstrumentHeader({ instrument, priceFallback, isWatched, busy, onToggle
   </motion.div>;
 }
 
-function CandleToolbar({ market }: { market: Market }) {
+function CandleToolbar({ market, timeframe, onTimeframeChange }: { market: Market; timeframe: Timeframe; onTimeframeChange: (timeframe: Timeframe) => void }) {
   return <div className="candle-toolbar">
     <div className="timeframe-controls" aria-label="Candle timeframe">
       <span className="timeframe-label">INTERVAL</span>
-      <button className="timeframe-option selected" aria-pressed="true" title="The shared candle schema currently supports one-minute candles">1m</button>
-      <button className="timeframe-option" disabled title="This interval is not available from the backend">5m</button>
-      <button className="timeframe-option" disabled title="This interval is not available from the backend">15m</button>
-      <button className="timeframe-option" disabled title="This interval is not available from the backend">1h</button>
+      {(["1m", "5m", "15m", "1h"] as const).map((interval) => <button key={interval} type="button" className={`timeframe-option ${timeframe === interval ? "selected" : ""}`} aria-pressed={timeframe === interval} onClick={() => onTimeframeChange(interval)}>{interval}</button>)}
     </div>
     <span className="chart-quote-unit">PRICE IN {market === "NSE" ? "INR" : "USDT"}</span>
   </div>;
@@ -300,7 +297,8 @@ function MarketPage() {
   const watchlistItems = useMemo(() => watchlist.data?.watchlist ?? [], [watchlist.data?.watchlist]);
   const currentMarketWatchlist = watchlistItems.filter((item) => item.market === market);
   const activeSymbol = selectedSymbol ?? currentMarketWatchlist[0]?.symbol ?? null;
-  const candleKey = `${market}:${activeSymbol ?? "none"}:1m`;
+  const [timeframe, setTimeframe] = useState<Timeframe>("1m");
+  const candleKey = `${market}:${activeSymbol ?? "none"}:${timeframe}`;
   const selectedInstrument = activeSymbol ? findInstrument(market, activeSymbol) : null;
   const selectedWatchlistEntry = watchlistItems.find((item) => item.market === market && item.symbol === activeSymbol);
   const isSelectedWatched = Boolean(selectedWatchlistEntry);
@@ -315,7 +313,7 @@ function MarketPage() {
   useEffect(() => {
     if (!activeSymbol) return;
     const controller = new AbortController();
-    void api.marketCandles(market, activeSymbol, 500, controller.signal).then((response) => {
+    void api.marketCandles(market, activeSymbol, timeframe, 500, controller.signal).then((response) => {
       if (controller.signal.aborted) return;
       setCandleState({ key: candleKey, refresh: candleRefresh, status: response.candles.length ? "ready" : "empty", candles: response.candles, error: null });
     }).catch((error: unknown) => {
@@ -323,7 +321,7 @@ function MarketPage() {
       setCandleState({ key: candleKey, refresh: candleRefresh, status: "error", candles: null, error: error instanceof Error ? error.message : "Could not load market candles." });
     });
     return () => controller.abort();
-  }, [activeSymbol, candleKey, candleRefresh, market]);
+  }, [activeSymbol, candleKey, candleRefresh, market, timeframe]);
 
   const toggleWatchlist = useCallback(async (instrument: Instrument, watched: boolean) => {
     if (!token) return;
@@ -399,9 +397,9 @@ function MarketPage() {
           <div className="market-main-column">
             <section className="market-card chart-panel">
               <InstrumentHeader instrument={selectedInstrument} priceFallback={priceFallback} isWatched={isSelectedWatched} busy={busyKey === `${market}:${activeSymbol}`} onToggleWatchlist={() => { if (selectedInstrument) void toggleWatchlist(selectedInstrument, isSelectedWatched); }} onTrade={() => { if (selectedInstrument) showOrder(selectedInstrument); }} />
-              <CandleToolbar market={market} />
-              <CandlestickChart symbol={activeSymbol} market={market} candles={candles} status={candleStatus} errorMessage={candleState.error} onRetry={() => setCandleRefresh((value) => value + 1)} selectionKey={candleKey} />
-              <div className="chart-disclaimer"><span><Clock3 size={12} /> Persisted 1-minute candles · no higher intervals published</span><span>OHLC from database records</span></div>
+              <CandleToolbar market={market} timeframe={timeframe} onTimeframeChange={setTimeframe} />
+              <CandlestickChart symbol={activeSymbol} market={market} timeframe={timeframe} candles={candles} status={candleStatus} errorMessage={candleState.error} onRetry={() => setCandleRefresh((value) => value + 1)} selectionKey={candleKey} />
+              <div className="chart-disclaimer"><span><Clock3 size={12} /> {timeframe} candles · aggregated from persisted 1-minute OHLC</span><span>Exchange-aligned OHLC</span></div>
             </section>
             <QuoteInfoPanel market={market} instrument={selectedInstrument} priceFallback={priceFallback} />
           </div>
