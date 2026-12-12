@@ -5,7 +5,6 @@ import { getLatestPrice } from "@tradekaro/shared";
 import { isAllowedSymbol, type Market } from "../lib/symbols";
 import { verifyToken } from "../lib/verifyToken";
 import { registerPortfolioPush, pushNow } from "../leaderboard/engine";
-import { recordPriceDeliveries, recordPortfolioDeliveries } from "../lib/metrics";
 
 const PRICE_TICKS_CHANNEL = "price-ticks";
 const CRYPTO_FLUSH_MS = 250;
@@ -50,18 +49,22 @@ function parseItems(input: unknown): SubItem[] | string {
   return items;
 }
 
-export function attachRealtime(httpServer: HttpServer): Server {
-  // Open CORS for development. Restrict to the real frontend origin before deploy.
-  const io = new Server(httpServer, { cors: { origin: "*" } });
+export function attachRealtime(httpServer: HttpServer, allowedOrigins: string[]): Server {
+  const io = new Server(httpServer, { cors: { origin: allowedOrigins } });
 
   // Reject sockets that do not carry a valid token in the handshake.
   io.use(async (socket, next) => {
     const token = socket.handshake.auth?.token;
     if (typeof token !== "string" || !token) return next(new Error("missing token"));
-    const user = await verifyToken(token);
-    if (!user) return next(new Error("invalid or expired session"));
-    socket.data.userId = user.userId;
-    next();
+    try {
+      const user = await verifyToken(token);
+      if (!user) return next(new Error("invalid or expired session"));
+      socket.data.userId = user.userId;
+      next();
+    } catch (err) {
+      console.error("[realtime] token verification unavailable:", err);
+      next(new Error("authentication service unavailable"));
+    }
   });
 
   // Live portfolio push: the engine asks whether anyone is listening for a user
@@ -69,9 +72,7 @@ export function attachRealtime(httpServer: HttpServer): Server {
   registerPortfolioPush({
     hasListener: (userId) => io.sockets.adapter.rooms.has(userRoom(userId)),
     emit: (userId, snapshot) => {
-      const room = userRoom(userId);
-      recordPortfolioDeliveries(io.sockets.adapter.rooms.get(room)?.size ?? 0);
-      io.to(room).emit("portfolio", snapshot);
+      io.to(userRoom(userId)).emit("portfolio", snapshot);
     },
     emitLeaderboard: (snapshot) => {
       io.to("leaderboard").emit("leaderboard", snapshot);
@@ -145,7 +146,6 @@ export function attachRealtime(httpServer: HttpServer): Server {
 
   const emitTick = (tick: Tick) => {
     const room = roomOf(tick.market, tick.symbol);
-    recordPriceDeliveries(io.sockets.adapter.rooms.get(room)?.size ?? 0);
     io.to(room).emit("price", {
       market: tick.market,
       symbol: tick.symbol,

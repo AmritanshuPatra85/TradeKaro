@@ -23,12 +23,6 @@ export function startPriceFeedSubscriber(): void {
       return;
     }
 
-    // LOAD-TEST ONLY: the load simulator marks synthetic ticks with a fractional
-    // timestamp. Never let them into real candles. Remove before deploy.
-    if (typeof tick.timestamp === "number" && !Number.isInteger(tick.timestamp)) {
-      return;
-    }
-
     if (!isMarketOpen(tick.market)) {
       // Defensive guard — shouldn't normally fire for NSE since Breeze
       // itself won't push outside market hours, but stops a stray tick

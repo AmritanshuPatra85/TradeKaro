@@ -5,6 +5,9 @@ import { isAllowedSymbol } from "../lib/symbols";
 
 const DEFAULT_LIMIT = 500;
 const MAX_LIMIT = 1000;
+// Upper bound on 1m source rows read per request (15 sequential pages of 1000).
+// Larger timeframes are clamped to fit, e.g. 1h returns at most 250 bars.
+export const MAX_SOURCE_ROWS = 15_000;
 
 interface CandleRow {
   symbol: string;
@@ -59,7 +62,8 @@ export function parseCandleQuery(req: Request): CandleQuery | string {
   const timeframe = TimeframeSchema.safeParse(timeframeValue);
   if (!timeframe.success) return "timeframe must be 1m, 5m, 15m, or 1h";
 
-  return { market: marketValue, symbol, timeframe: timeframe.data, limit };
+  const maxForTimeframe = Math.floor(MAX_SOURCE_ROWS / TIMEFRAME_MINUTES[timeframe.data]);
+  return { market: marketValue, symbol, timeframe: timeframe.data, limit: Math.min(limit, maxForTimeframe) };
 }
 
 const TIMEFRAME_MINUTES: Record<Timeframe, number> = { "1m": 1, "5m": 5, "15m": 15, "1h": 60 };

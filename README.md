@@ -77,6 +77,7 @@ SUPABASE_SERVICE_ROLE_KEY=
 REDIS_URL=redis://localhost:6379
 BREEZE_API_KEY="..."        # quote it, unquoted # gets read as a comment
 BREEZE_API_SECRET=
+CORS_ORIGINS=https://your-frontend.example   # API only; comma-separated. Defaults to localhost:3000 outside production
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
 ```
@@ -127,7 +128,6 @@ Trading rules: NSE orders are whole shares only and only during market hours (9:
 | `socket-test.ts` | Socket.IO auth, subscribe/unsubscribe acks, snapshots, price fan-out |
 | `leaderboard-test.ts` | Ranking, sync after fills, 16 users |
 | `portfolio-push-test.ts` | Per-user portfolio push and isolation between users |
-| `loadtest-auth-test.ts` | Load-test auth path (5 users) |
 
 Run a test script with:
 
@@ -137,11 +137,7 @@ pnpm --filter api exec tsx src/scripts/<script-name>.ts
 
 ### Load test (500 concurrent users)
 
-Simulated users connect over Socket.IO, subscribe to prices, and place crypto orders every 5 to 15 seconds against a synthetic tick stream.
-
-```bash
-pnpm --filter api exec tsx src/scripts/loadtest-sim.ts --users 500
-```
+Simulated users connected over Socket.IO, subscribed to prices, and placed crypto orders every 5 to 15 seconds against a synthetic tick stream. The load-test harness (auth bypass, `/internal/metrics`, `loadtest-sim.ts`) has been removed from the codebase so it cannot ship to production; it is available in git history before the removal commit. `loadtest-cleanup.ts` remains to delete leftover `LoadBot-<n>` users.
 
 | Metric | Result | Target |
 |---|---|---|

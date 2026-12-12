@@ -2,7 +2,6 @@ import { redis } from "../redis";
 import { supabaseAdmin } from "../lib/supabase";
 import { convertToInr, getLatestPrice, type FxRate, type LeaderboardUpdate } from "@tradekaro/shared";
 import { CRYPTO_SYMBOLS, type Market } from "../lib/symbols";
-import { recordRecompute } from "../lib/metrics";
 import { getUsdtInrRate, FX_RATE_CHANNEL } from "../fx/rate";
 
 export const PNL_KEY = "lb:pnl";
@@ -442,7 +441,6 @@ export async function startLeaderboard(): Promise<void> {
     if (running || dirty.size === 0) return;
     running = true;
     try {
-      const t0 = performance.now();
       const symbols = [...dirty];
       dirty.clear();
 
@@ -456,7 +454,6 @@ export async function startLeaderboard(): Promise<void> {
       }
 
       await recomputeMany([...users], new Map());
-      recordRecompute(performance.now() - t0, users.size);
     } catch (err) {
       console.error("[leaderboard] recompute failed:", err);
     } finally {

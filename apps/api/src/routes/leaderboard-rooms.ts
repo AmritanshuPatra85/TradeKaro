@@ -5,10 +5,13 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthedRequest } from "../middleware/auth";
 import { ENTRIES_KEY, PNL_KEY, type LeaderboardEntry } from "../leaderboard/engine";
 import { getUsdtInrRate } from "../fx/rate";
+import { byUser, rateLimit } from "../lib/rateLimit";
 
 const router = Router();
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const MAX_ROOM_MEMBERS = 100;
+// Room codes are the only secret guarding a room, so throttle create/join attempts.
+const roomWriteLimiter = rateLimit({ name: "rooms", windowMs: 60_000, max: 10, key: byUser });
 const ROOM_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface RoomRow {
@@ -68,7 +71,7 @@ router.get("/leaderboard/rooms", requireAuth, async (req: AuthedRequest, res: Re
   }
 });
 
-router.post("/leaderboard/rooms", requireAuth, async (req: AuthedRequest, res: Response) => {
+router.post("/leaderboard/rooms", requireAuth, roomWriteLimiter, async (req: AuthedRequest, res: Response) => {
   const userId = req.userId;
   if (!userId) return res.status(401).json({ error: "unauthorized" });
   const rawName = req.body && typeof req.body.name === "string" ? req.body.name.trim() : "Private room";
@@ -106,7 +109,7 @@ router.post("/leaderboard/rooms", requireAuth, async (req: AuthedRequest, res: R
   }
 });
 
-router.post("/leaderboard/rooms/join", requireAuth, async (req: AuthedRequest, res: Response) => {
+router.post("/leaderboard/rooms/join", requireAuth, roomWriteLimiter, async (req: AuthedRequest, res: Response) => {
   const userId = req.userId;
   if (!userId) return res.status(401).json({ error: "unauthorized" });
   const code = typeof req.body?.code === "string" ? req.body.code.trim().toUpperCase().replace(/[\s-]/g, "") : "";
@@ -150,7 +153,7 @@ router.post("/leaderboard/rooms/join", requireAuth, async (req: AuthedRequest, r
 
 router.get("/leaderboard/rooms/:roomId", requireAuth, async (req: AuthedRequest, res: Response) => {
   const userId = req.userId;
-  const roomId = req.params.roomId;
+  const roomId = String(req.params.roomId);
   if (!userId) return res.status(401).json({ error: "unauthorized" });
   if (!ROOM_ID_PATTERN.test(roomId)) return res.status(400).json({ error: "Invalid room id" });
 

@@ -48,7 +48,7 @@ test("returns supported candle rows publicly with canonical fields and unchanged
     return [newCandle, oldCandle];
   });
   assert.equal(response.status, 200);
-  assert.deepEqual(received, { market: "NSE", symbol: "RELIANCE", limit: 500 });
+  assert.deepEqual(received, { market: "NSE", symbol: "RELIANCE", timeframe: "1m", limit: 500 });
   assert.deepEqual(await response.json(), {
     market: "NSE", symbol: "RELIANCE", timeframe: "1m", candles: [oldCandle, newCandle],
   });
@@ -67,6 +67,18 @@ test("uses an explicit valid limit and rejects zero, non-integers, and values ab
     const invalid = await requestCandles(`/market/candles?market=CRYPTO&symbol=BTCUSDT&limit=${limit}`, async () => []);
     assert.equal(invalid.status, 400, `expected ${limit} to be rejected`);
   }
+});
+
+test("clamps larger timeframes so one request never reads more than 15,000 source rows", async () => {
+  const received: Record<string, number> = {};
+  for (const timeframe of ["1m", "15m", "1h"]) {
+    const response = await requestCandles(`/market/candles?market=CRYPTO&symbol=BTCUSDT&timeframe=${timeframe}&limit=1000`, async (query) => {
+      received[timeframe] = query.limit;
+      return [];
+    });
+    assert.equal(response.status, 200);
+  }
+  assert.deepEqual(received, { "1m": 1000, "15m": 1000, "1h": 250 });
 });
 
 test("rejects unsupported symbols and markets before reading the database", async () => {

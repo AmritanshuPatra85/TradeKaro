@@ -88,7 +88,8 @@ router.delete("/watchlist/:market/:symbol", requireAuth, async (req: AuthedReque
   const userId = req.userId;
   if (!userId) return res.status(401).json({ error: "unauthorized" });
 
-  const { market, symbol } = req.params;
+  const market = String(req.params.market);
+  const symbol = String(req.params.symbol);
   if (!isMarket(market)) {
     return res.status(400).json({ error: "market must be NSE or CRYPTO" });
   }

@@ -14,7 +14,13 @@ export async function requireAuth(req: AuthedRequest, res: Response, next: NextF
     return res.status(401).json({ error: "Missing bearer token" });
   }
 
-  const user = await verifyToken(token);
+  let user;
+  try {
+    user = await verifyToken(token);
+  } catch (err) {
+    console.error("[auth] token verification unavailable:", err);
+    return res.status(503).json({ error: "Authentication service unavailable, try again shortly" });
+  }
   if (!user) {
     return res.status(401).json({ error: "Invalid or expired session" });
   }
